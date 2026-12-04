@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EmoRadar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, calm and predictable: a training tool for autistic users and their therapists
+   IDEA a set of therapy picture cards held up in a quiet room, one face at a time
+   PICTURE the large illustrated face, built from FACS action units, on a soft card
+   COLOUR quiet periwinkle band, white cards, one indigo accent; each emotion has a fixed soft tint
+   TYPE Nunito 800 for titles, Atkinson Hyperlegible for everything read
+   LAYOUT laptop: face card left, answers and controls right; phone: title, face, answers, controls */
+:root{color-scheme:light dark;--bg:light-dark(#f5f3ee,#13161e);--panel:light-dark(#ffffff,#1c2130);--ink:light-dark(#1d2333,#eceff5);--soft:light-dark(#545c70,#aab1c2);--band:light-dark(#dfe5f6,#212943);--stage:light-dark(#e8ecf8,#192036);--line:light-dark(#d5d9e3,#343c52);--acc:light-dark(#3a55c8,#a3b4ff);--accInk:light-dark(#fff,#111628)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-hc]{color-scheme:light;--bg:#fff;--panel:#fff;--ink:#000;--soft:#000;--band:#fff;--stage:#fff;--line:#000;--acc:#0b2a9e;--accInk:#fff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Nunito,system-ui,sans-serif;font-weight:800;line-height:1.1;letter-spacing:-.01em;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);padding:8px 16px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc);font-weight:700}
+:root[data-hc] button{border-width:2px;border-color:#000}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--band);padding:14px max(4vw,16px);display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.brand h1{font-size:clamp(26px,3.4vw,34px)}
+.brand p{margin:2px 0 0;color:var(--soft);font-size:15px}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tog{display:flex;align-items:center;gap:6px;font-size:15px;min-height:44px;padding:0 6px}
+.tog input{width:20px;height:20px;accent-color:var(--acc)}
+#pauseBtn{font-weight:700;position:fixed;right:16px;bottom:16px;z-index:5;box-shadow:0 2px 10px rgb(0 0 0/.15)}
+footer{padding-bottom:80px!important}
+</style>
+<header>
+  <div class="brand"><h1>EmoRadar</h1><p>Entrenador de emociones · prototipo</p></div>
+  <nav role="tablist" aria-label="Secciones">
+    <button role="tab" id="tab-aprender" aria-selected="false" data-v="aprender">Aprender</button>
+    <button role="tab" id="tab-jugar" aria-selected="true" data-v="jugar">Jugar</button>
+    <button role="tab" id="tab-registro" aria-selected="false" data-v="registro">Registro</button>
+  </nav>
+  <div class="tools">
+    <label class="tog"><input type="checkbox" id="hc"> Alto contraste</label>
+    <label class="tog"><input type="checkbox" id="snd"> Sonido</label>
+    <button id="pauseBtn" aria-label="Pausar">❚❚ Pausa</button>
+  </div>
+</header>
+
+<style>
+main{padding:clamp(18px,3vw,36px) max(4vw,16px);max-width:1240px;margin:0 auto}
+.view[hidden]{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);align-items:start}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--stage);border-radius:22px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:10px;border:1.5px solid var(--line)}
+.face{width:100%;max-width:400px;aspect-ratio:200/250;display:block}
+.cap{font-size:15px;color:var(--soft);text-align:center;margin:0}
+.panel{background:var(--panel);border:1.5px solid var(--line);border-radius:22px;padding:clamp(16px,2.4vw,26px);display:flex;flex-direction:column;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.lvl{font-family:Nunito,sans-serif;font-weight:800;font-size:22px}
+.dots{display:flex;gap:6px}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--soft)}
+.dots i.d{background:var(--soft)}
+.dots i.c{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 25%,transparent)}
+.prompt{font-size:19px;margin:0;min-height:3.2em}
+.answers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:460px){.answers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ans{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;min-height:92px;font-weight:700;font-size:16px}
+.ans svg{width:40px;height:40px}
+.ans .k{font-size:12px;color:var(--soft);font-weight:400}
+.ans.right{border-color:var(--acc);border-width:3px;opacity:1}
+@media(max-width:600px){#gFace{max-width:250px}}
+.main-act{font-size:19px;min-height:54px}
+.speed label{display:flex;justify-content:space-between;gap:10px;font-size:15px;color:var(--soft)}
+.speed b{color:var(--ink);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.fb{border-radius:14px;padding:12px 14px;background:var(--stage);margin:0}
+.fb ul{margin:6px 0 0;padding-left:20px}
+.levels{display:flex;flex-wrap:wrap;gap:8px}
+.levels button{min-width:52px;font-weight:700}
+.levels button[aria-pressed=true]{border-color:var(--acc);border-width:3px}
+.note{font-size:14px;color:var(--soft);margin:0}
+</style>
+<main>
+<section class="view" id="v-jugar" aria-labelledby="tab-jugar">
+  <div class="grid" id="playGrid">
+    <div class="stage">
+      <svg class="face" id="gFace" viewBox="0 0 200 250" role="img" aria-label="Rostro ilustrado"></svg>
+      <p class="cap" id="gCap">Rostro ilustrado. Empieza y termina en neutral.</p>
+    </div>
+    <div class="panel">
+      <div class="row"><span class="lvl" id="gLvl">Nivel 1</span><div class="dots" id="gDots" aria-label="Rondas"></div></div>
+      <p class="prompt" id="gPrompt" aria-live="polite"></p>
+      <button class="pri main-act" id="gAct">Ver rostro</button>
+      <div class="answers" id="gAns"></div>
+      <div id="gFb"></div>
+      <div class="speed">
+        <label for="spd"><span>Tiempo que se ve el rostro</span><b id="spdOut"></b></label>
+        <input type="range" id="spd" min="50" max="250" step="10" value="100">
+        <p class="note">Para el terapeuta o el usuario: más a la derecha = más tiempo para mirar.</p>
+      </div>
+      <div>
+        <p class="note" style="margin-bottom:6px">Niveles</p>
+        <div class="levels" id="gLevels"></div>
+        <label class="tog" style="padding:0"><input type="checkbox" id="ther"> Modo terapeuta: abrir todos los niveles</label>
+      </div>
+    </div>
+  </div>
+  <div id="summary" hidden></div>
+</section>
+
+<style>
+.sum{background:var(--panel);border:1.5px solid var(--line);border-radius:22px;padding:clamp(18px,3vw,32px);display:grid;gap:18px}
+.sum h2{font-size:clamp(28px,3.6vw,40px)}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center}
+.bar .tr{height:18px;border-radius:9px;background:var(--stage);overflow:hidden}
+.bar .tr span{display:block;height:100%;border-radius:9px}
+.bar b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.conf{margin:0;padding-left:20px}
+</style>
+
+<section class="view" id="v-aprender" aria-labelledby="tab-aprender" hidden>
+<style>
+.picker{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.picker button{display:flex;align-items:center;gap:8px;font-weight:700}
+.picker svg{width:30px;height:30px}
+.picker button[aria-pressed=true]{border-color:var(--acc);border-width:3px}
+.pair{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:end;width:100%}
+.pair figure{margin:0;text-align:center}
+.pair figcaption{font-size:14px;color:var(--soft)}
+.cues{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.cues li{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:10px}
+.cues b{font-family:Nunito,sans-serif}
+.key{background:var(--stage);border-radius:14px;padding:12px 14px;margin:0;font-weight:700}
+.aus{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none}
+.aus li{border:1.5px solid var(--line);border-radius:999px;padding:3px 10px;font-size:14px}
+</style>
+  <div class="picker" id="lPick" role="group" aria-label="Elegir emoción"></div>
+  <div class="grid">
+    <div class="stage">
+      <div class="pair">
+        <figure><svg class="face" id="lFace" viewBox="0 0 200 250" role="img" aria-label="Expresión"></svg><figcaption id="lName"></figcaption></figure>
+        <figure><svg class="face" id="lNeu" viewBox="0 0 200 250" role="img" aria-label="Rostro neutral"></svg><figcaption>Neutral, para comparar</figcaption></figure>
+      </div>
+      <div class="row" style="width:100%">
+        <button class="pri" id="lAnim">Ver movimiento</button>
+        <button id="lOther">Otro rostro</button>
+      </div>
+      <div class="speed" style="width:100%">
+        <label for="lInt"><span>Intensidad de la expresión</span><b id="lIntOut">100 %</b></label>
+        <input type="range" id="lInt" min="0" max="100" step="5" value="100">
+      </div>
+    </div>
+    <div class="panel">
+      <h2 id="lTitle" style="font-size:clamp(28px,3.4vw,38px)"></h2>
+      <ul class="cues" id="lCues"></ul>
+      <p class="key" id="lKey"></p>
+      <div><p class="note" style="margin-bottom:6px">Unidades de Acción (FACS, Ekman y Friesen)</p><ul class="aus" id="lAus"></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-registro" aria-labelledby="tab-registro" hidden>
+<style>
+.reg{background:var(--panel);border:1.5px solid var(--line);border-radius:22px;padding:clamp(18px,3vw,32px);display:grid;gap:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+  <div class="reg">
+    <h2 style="font-size:clamp(28px,3.4vw,38px)">Registro de práctica</h2>
+    <p class="note">Se guarda solo en este navegador. Sirve para que el terapeuta vea el avance y las confusiones frecuentes.</p>
+    <div class="scroll" id="rTable"></div>
+    <div><button id="rClear">Borrar registro</button></div>
+  </div>
+</section>
+</main>
+
+<style>
+.proto{background:var(--band);padding:20px max(4vw,16px);font-size:15px}
+.proto p{max-width:900px;margin:0 auto}
+.ov{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 92%,transparent);display:grid;place-items:center;padding:20px;z-index:10}
+.ov[hidden]{display:none}
+.ov div{background:var(--panel);border:1.5px solid var(--line);border-radius:22px;padding:28px;max-width:420px;text-align:center;display:grid;gap:14px}
+</style>
+<footer class="proto"><p><b>Prototipo académico.</b> Los rostros son ilustraciones generadas a partir de Unidades de Acción del FACS, no fotografías. Una versión real tendría que entrenarse y validarse con rostros reales de personas de distintas etnias, edades y géneros, y probarse con personas autistas y sus terapeutas. No sustituye una intervención profesional.</p></footer>
+<div class="ov" id="pauseOv" hidden role="dialog" aria-modal="true" aria-labelledby="pTitle"><div><h2 id="pTitle">En pausa</h2><p style="margin:0">Tómate el tiempo que necesites. Nada avanza mientras está en pausa.</p><button class="pri main-act" id="resume">Continuar</button></div></div>
+
+<script>
+{
+/* ---------- datos ---------- */
+const SK=['#f6d8c4','#ecc09a','#d39d76','#b0764e','#875636','#5a3a27'];
+const HC={negro:'#1e1916',castano:'#4b3121',rubio:'#c79f58',cobrizo:'#8b3e1d',canoso:'#bdb9b2'};
+const VAR=[
+ {s:0,h:'largo',hc:'rubio',w:.95,sh:'#7f9fca',ir:'#4d6f93'},
+ {s:3,h:'rizado',hc:'negro',w:1.02,sh:'#d9906c',ir:'#3c2a1f'},
+ {s:5,h:'rapado',hc:'negro',w:1.05,sh:'#8db07a',ir:'#2f2119'},
+ {s:1,h:'corto',hc:'castano',w:1,sh:'#a690c6',ir:'#5a4a2a'},
+ {s:4,h:'chongo',hc:'negro',w:.94,sh:'#e0b75a',ir:'#2f2119'},
+ {s:2,h:'corto',hc:'canoso',w:1.03,sh:'#6fa9a1',ir:'#3c2a1f',age:1},
+ {s:2,h:'largo',hc:'cobrizo',w:.97,sh:'#c98bb0',ir:'#5b6b3a'},
+ {s:5,h:'rizado',hc:'castano',w:.98,sh:'#7aa3c9',ir:'#2f2119'}
+];
+const AUN={1:'Elevador interno de cejas',2:'Elevador externo de cejas',4:'Descensor de cejas',5:'Elevador del párpado superior',6:'Elevador de mejillas',7:'Tensor de párpados',9:'Arrugador nasal',10:'Elevador del labio superior',12:'Tirador de comisuras',15:'Depresor de comisuras',17:'Elevador del mentón',20:'Estirador de labios',23:'Tensor de labios',25:'Separación de labios',26:'Caída de mandíbula',43:'Párpados caídos (leve)'};
+const E={
+ alegria:{n:'Alegría',c:'#f2c14e',au:{6:.9,7:.2,12:1,25:.7},
+  cues:[['Cejas','Casi no cambian.'],['Ojos','Se entrecierran. Las mejillas suben y salen arruguitas en las esquinas.'],['Nariz','Sin cambios.'],['Boca','Las comisuras suben y se estiran. A veces se ven los dientes.']],
+  key:'Una sonrisa real incluye los ojos: mejillas arriba y arruguitas en las esquinas.'},
+ tristeza:{n:'Tristeza',c:'#7d9cc9',au:{1:.9,4:.6,15:.9,17:.5,43:.45},
+  cues:[['Cejas','La parte de en medio sube y se juntan. Quedan inclinadas.'],['Ojos','Los párpados de arriba caen un poco.'],['Nariz','Sin cambios.'],['Boca','Las comisuras bajan. El mentón sube y se arruga.']],
+  key:'Fíjate en las cejas: suben en el centro, como un techo inclinado.'},
+ miedo:{n:'Miedo',c:'#a196cb',au:{1:1,2:.8,4:.6,5:1,20:.9,25:.8,26:.4},
+  cues:[['Cejas','Suben y se juntan. Quedan más rectas que en la sorpresa.'],['Ojos','Muy abiertos; se ve lo blanco arriba del ojo.'],['Nariz','Sin cambios.'],['Boca','Abierta y estirada hacia los lados, tensa.']],
+  key:'Ojos muy abiertos y boca estirada hacia los lados. En la sorpresa la boca está relajada.'},
+ enojo:{n:'Enojo',c:'#d97b63',au:{4:1,5:.6,7:.9,23:.9,17:.4},
+  cues:[['Cejas','Bajan y se juntan. Salen líneas verticales entre ellas.'],['Ojos','Mirada fija; los párpados se tensan.'],['Nariz','Sin cambios.'],['Boca','Labios apretados y delgados.']],
+  key:'Cejas abajo y juntas más labios apretados.'},
+ sorpresa:{n:'Sorpresa',c:'#6cb3a6',au:{1:1,2:1,5:.9,25:1,26:.9},
+  cues:[['Cejas','Suben en forma de arco. La frente se arruga a lo ancho.'],['Ojos','Muy abiertos.'],['Nariz','Sin cambios.'],['Boca','La mandíbula cae; boca abierta y relajada, como una "O".']],
+  key:'Es la emoción más breve. Cejas en arco y boca relajada en forma de "O".'},
+ asco:{n:'Asco',c:'#93ad70',au:{9:1,10:.9,4:.4,6:.3,7:.3,15:.3,17:.4,25:.3},
+  cues:[['Cejas','Bajan un poco.'],['Ojos','Se entrecierran un poco.'],['Nariz','Se arruga hacia arriba.'],['Boca','El labio de arriba sube; pueden verse los dientes de arriba.']],
+  key:'Busca las arrugas en la nariz y el labio de arriba levantado.'},
+ neutral:{n:'Neutral',c:'#b9bfcc',au:{},
+  cues:[['Cejas','Relajadas.'],['Ojos','Abiertos de forma normal.'],['Nariz','Relajada.'],['Boca','Cerrada y relajada.']],
+  key:'Es el punto de partida: compara cada emoción contra este rostro.'}
+};
+const ORD=['alegria','tristeza','miedo','enojo','sorpresa','asco'];
+const LV=[{t:3000,i:1,on:420},{t:2000,i:1,on:320},{t:1200,i:.9,on:220},{t:700,i:.8,on:160},{t:400,i:.7,on:110},{t:200,i:.6,on:80}];
+
+/* ---------- color ---------- */
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const toH=a=>'#'+a.map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
+const sh=(h,k)=>toH(hx(h).map(v=>k<0?v*(1+k):v+(255-v)*k));
+const mix=(a,b,t)=>{const A=hx(a),B=hx(b);return toH(A.map((v,i)=>v+(B[i]-v)*t))};
+const f=n=>Math.round(n*10)/10;
+
+/* ---------- rostro a partir de Unidades de Acción ---------- */
+function hairBack(v,hw,c){
+ const L=100-hw,R=100+hw;
+ if(v.h==='largo')return `<path d="M${f(L-13)} 202 L${f(L-13)} 98 C${f(L-13)} 26 ${f(R+13)} 26 ${f(R+13)} 98 L${f(R+13)} 202 Q100 214 ${f(L-13)} 202Z" fill="${c}"/>`;
+ if(v.h==='chongo')return `<circle cx="100" cy="20" r="19" fill="${c}"/>`;
+ if(v.h==='rizado'){let o='';for(let y=84;y<=168;y+=16){o+=`<circle cx="${f(L-5)}" cy="${y}" r="14" fill="${c}"/><circle cx="${f(R+5)}" cy="${y}" r="14" fill="${c}"/>`}return o}
+ return '';
+}
+function hairFront(v,hw,c){
+ const L=100-hw,R=100+hw;
+ const outer=`M${f(L-3)} 112 C${f(L-6)} 50 ${f(100-hw*.5)} 15 100 16 C${f(100+hw*.5)} 15 ${f(R+6)} 50 ${f(R+3)} 112`;
+ if(v.h==='corto')return `<path d="${outer} L${f(R-3)} 102 C${f(R-4)} 74 ${f(100+hw*.5)} 58 108 58 C90 58 ${f(100-hw*.6)} 66 ${f(L+3)} 102Z" fill="${c}"/>`;
+ if(v.h==='largo'||v.h==='chongo')return `<path d="${outer} L${f(R-2)} 108 C${f(R-6)} 70 118 ${v.h==='chongo'?50:54} 100 ${v.h==='chongo'?49:53} C82 ${v.h==='chongo'?50:54} ${f(L+6)} 70 ${f(L+2)} 108Z" fill="${c}"/>`;
+ if(v.h==='rapado')return `<path d="M${f(L-1)} 106 C${f(L-3)} 46 ${f(100-hw*.5)} 21 100 22 C${f(100+hw*.5)} 21 ${f(R+3)} 46 ${f(R+1)} 106 L${f(R-4)} 96 C${f(R-6)} 66 ${f(100+hw*.4)} 57 100 57 C${f(100-hw*.4)} 57 ${f(L+6)} 66 ${f(L+4)} 96Z" fill="${c}" opacity=".88"/>`;
+ if(v.h==='rizado'){let o=`<path d="${outer} L${f(R-3)} 100 C${f(R-4)} 72 ${f(100+hw*.5)} 60 100 60 C${f(100-hw*.5)} 60 ${f(L+4)} 72 ${f(L+3)} 100Z" fill="${c}"/>`;
+  for(let i=0;i<=12;i++){const a=Math.PI+i/12*Math.PI;o+=`<circle cx="${f(100+(hw+3)*Math.cos(a))}" cy="${f(86+66*Math.sin(a))}" r="13" fill="${c}"/>`}
+  for(let x=L+16;x<=R-16;x+=13)o+=`<circle cx="${f(x)}" cy="60" r="9" fill="${c}"/>`;
+  return o}
+ return '';
+}
+function face(v,A,uid){
+ const g=k=>Math.max(0,Math.min(1,A[k]||0));
+ const a1=g(1),a2=g(2),a4=g(4),a5=g(5),a6=g(6),a7=g(7),a9=g(9),a10=g(10),a12=g(12),a15=g(15),a17=g(17),a20=g(20),a23=g(23),a25=g(25),a26=g(26),d43=g(43);
+ const skin=SK[v.s],sd=sh(skin,-.1),sl=sh(skin,-.34),hc=HC[v.hc],bc=v.hc==='canoso'?'#8a867f':sh(hc,-.1);
+ const lip=mix(skin,'#b04a55',.36),blush=mix(skin,'#d9606a',.25);
+ const hw=66*v.w,jd=12*a26+2*a25;
+ let o=hairBack(v,hw,hc);
+ o+=`<path d="M82 182 L82 238 L118 238 L118 182Z" fill="${sd}"/>`;
+ o+=`<path d="M24 250 C30 234 56 226 82 224 Q100 238 118 224 C144 226 170 234 176 250Z" fill="${v.sh}"/>`;
+ for(const s of [-1,1])o+=`<ellipse cx="${f(100+s*(hw-2))}" cy="120" rx="9" ry="14" fill="${skin}" stroke="${sd}" stroke-width="1.5"/>`;
+ o+=`<path d="M100 28 C${f(100+hw*.95)} 28 ${f(100+hw)} 72 ${f(100+hw)} 112 C${f(100+hw)} 158 ${f(100+hw*.78)} ${f(192+jd)} 100 ${f(210+jd)} C${f(100-hw*.78)} ${f(192+jd)} ${f(100-hw)} 158 ${f(100-hw)} 112 C${f(100-hw)} 72 ${f(100-hw*.95)} 28 100 28Z" fill="${skin}"/>`;
+ // mejillas (AU6 las sube)
+ for(const s of [-1,1])o+=`<ellipse cx="${100+s*37}" cy="${f(152-8*a6-3*a12)}" rx="13" ry="8" fill="${blush}" opacity="${f(.35+.4*a6)}"/>`;
+ o+=hairFront(v,hw,hc);
+ // arrugas de la frente (AU1, AU2)
+ const fl=Math.max(a1,a2)*.75+(v.age?.25:0);
+ if(fl>.05)for(const y of [66,72,78]){const sp=a2>.3?26:18;o+=`<path d="M${100-sp} ${y} Q100 ${y-3} ${100+sp} ${y}" fill="none" stroke="${sl}" stroke-width="1.3" stroke-linecap="round" opacity="${f(Math.min(1,fl))}"/>`}
+ // ojos y cejas
+ const eY=115;
+ const hu=Math.max(1.6,7+6*a5-3*a7-3.5*d43-1.3*a6), hl=Math.max(1.2,5-2.6*a6-2.4*a7+.8*a5);
+ for(const s of [-1,1]){
+  const X=d=>f(100+s*d), cx=X(26), oy=eY+2*d43;
+  const yIn=Math.min(95-15*a1+9*a4*(1-.75*a1)+5*a9, eY-hu-7), yOut=Math.min(92-12*a2+2*a4+3*a1*(1-a2)+a9, eY-hu-6);
+  const arch=Math.max(-1,7+3*a2-7*a4-5*a1*(1-a2)), yMid=(yIn+yOut)/2-arch, cy=2*yMid-(yIn+yOut)/2;
+  o+=`<path d="M${X(12-4*a4)} ${f(yIn)} Q${X(28)} ${f(cy)} ${X(44)} ${f(yOut)}" fill="none" stroke="${bc}" stroke-width="6" stroke-linecap="round"/>`;
+  const eye=`M${X(13)} ${eY} Q${cx} ${f(eY-2*hu)} ${X(39)} ${f(oy)} Q${cx} ${f(eY+2*hl)} ${X(13)} ${eY}Z`;
+  const id=uid+(s<0?'l':'r');
+  o+=`<clipPath id="${id}"><path d="${eye}"/></clipPath><path d="${eye}" fill="#fbfaf6"/>`;
+  o+=`<g clip-path="url(#${id})"><circle cx="${cx}" cy="${eY}" r="6.8" fill="${v.ir}"/><circle cx="${cx}" cy="${eY}" r="3.1" fill="#111"/><circle cx="${f(+cx-2.2)}" cy="${eY-2.2}" r="1.4" fill="#fff"/></g>`;
+  o+=`<path d="M${X(13)} ${eY} Q${cx} ${f(eY-2*hu)} ${X(39)} ${f(oy)}" fill="none" stroke="#2a1d17" stroke-width="2.3" stroke-linecap="round"/>`;
+  o+=`<path d="M${X(13)} ${eY} Q${cx} ${f(eY+2*hl)} ${X(39)} ${f(oy)}" fill="none" stroke="${sl}" stroke-width="1" opacity=".7"/>`;
+  o+=`<path d="M${X(14)} ${eY-3} Q${cx} ${f(eY-2*hu-9+3*d43)} ${X(38)} ${f(oy-3)}" fill="none" stroke="${sl}" stroke-width="1.2" opacity="${f(.55*(1-a5))}"/>`;
+  const ue=a6*.7+(v.age?.35:0);
+  if(ue>.05)o+=`<path d="M${X(16)} ${f(eY+hl+5)} Q${cx} ${f(eY+hl+9)} ${X(36)} ${f(eY+hl+4)}" fill="none" stroke="${sl}" stroke-width="1.2" opacity="${f(Math.min(1,ue))}"/>`;
+  if(a6>.05)o+=`<g stroke="${sl}" stroke-width="1.3" stroke-linecap="round" opacity="${f(a6)}"><path d="M${X(42)} ${eY-3} L${X(49)} ${eY-7}"/><path d="M${X(43)} ${eY+1} L${X(50)} ${eY+1}"/><path d="M${X(42)} ${eY+4} L${X(48)} ${eY+9}"/></g>`;
+ }
+ // entrecejo (AU4)
+ if(a4>.05)o+=`<g stroke="${sl}" stroke-width="1.4" stroke-linecap="round" opacity="${f(a4)}"><path d="M96 92 L97 104"/><path d="M104 92 L103 104"/></g>`;
+ // nariz (AU9 la arruga y sube las aletas)
+ const ny=-3*a9-1.5*a10;
+ o+=`<path d="M95 120 Q92 136 ${f(90-a9)} ${f(145+ny)}" fill="none" stroke="${sl}" stroke-width="1.3" opacity=".35"/>`;
+ o+=`<path d="M${f(88-2*a9)} ${f(146+ny)} q-4 6 2 9 M${f(112+2*a9)} ${f(146+ny)} q4 6 -2 9" fill="none" stroke="${sl}" stroke-width="1.6" stroke-linecap="round"/>`;
+ o+=`<path d="M${f(92-2*a9)} ${f(153+ny)} Q100 ${f(158+ny)} ${f(108+2*a9)} ${f(153+ny)}" fill="none" stroke="${sl}" stroke-width="1.6" stroke-linecap="round"/>`;
+ if(a9>.05)o+=`<g fill="none" stroke="${sl}" stroke-width="1.3" stroke-linecap="round" opacity="${f(a9)}"><path d="M93 121 Q100 118 107 121"/><path d="M92 127 Q100 124 108 127"/><path d="M93 133 Q100 130 107 133"/></g>`;
+ // boca
+ const op=2.5*a25+18*a26, up=6*a10;
+ const w=18+9*a12+12*a20-4*a23-2*a17-3*a26*(1-a20);
+ const cy=181-9*a12+8*a15+2*a20+a23;
+ const m0=181-3*a17*(1-a12);
+ const um=m0+2*a12-up-op*.2, lm=Math.max(um,m0+2*a12+op*.8+5*a12*a25);
+ const cu=2*um-cy, cl=2*lm-cy, Lx=100-w, Rx=100+w;
+ const tu=(5.5-3*a23)*(1-.3*a12), tl=(7-4*a23)*(1-.25*a12-.2*a20);
+ const yq=t=>(1-t)**2*cy+2*t*(1-t)*cu+t*t*cy;
+ // surco nasolabial (AU12, AU10, AU9)
+ const nl=Math.min(1,.12+.85*Math.max(a12,a10,a9*.7)+(v.age?.2:0));
+ for(const s of [-1,1])o+=`<path d="M${f(100+s*14)} ${f(151+ny)} Q${f(100+s*(w+10))} ${f((151+cy)/2)} ${f(100+s*(w+5))} ${f(cy+5)}" fill="none" stroke="${sl}" stroke-width="1.4" stroke-linecap="round" opacity="${f(nl)}"/>`;
+ const mid='m'+uid;
+ o+=`<path d="M${f(Lx)} ${f(cy)} Q${f(100-w*.5)} ${f(yq(.25)-tu*1.6)} 100 ${f(yq(.5)-tu+1.5)} Q${f(100+w*.5)} ${f(yq(.75)-tu*1.6)} ${f(Rx)} ${f(cy)} Q100 ${f(cl+2*tl)} ${f(Lx)} ${f(cy)}Z" fill="${lip}"/>`;
+ if(lm-um>.8){
+  const inner=`M${f(Lx)} ${f(cy)} Q100 ${f(cu)} ${f(Rx)} ${f(cy)} Q100 ${f(cl)} ${f(Lx)} ${f(cy)}Z`;
+  o+=`<clipPath id="${mid}"><path d="${inner}"/></clipPath><path d="${inner}" fill="#4a1d24"/>`;
+  o+=`<g clip-path="url(#${mid})"><rect x="${f(Lx)}" y="${f(um-4)}" width="${f(2*w)}" height="${f(Math.min(8,(lm-um)*.5+3))}" fill="#f3efe6"/>`;
+  if(op>9)o+=`<ellipse cx="100" cy="${f(lm+2)}" rx="${f(w*.55)}" ry="${f(op*.22)}" fill="#a3474f"/>`;
+  o+=`</g>`;
+ }
+ o+=`<path d="M${f(Lx)} ${f(cy)} Q100 ${f(cu)} ${f(Rx)} ${f(cy)}" fill="none" stroke="${sh(lip,-.35)}" stroke-width="1.4" stroke-linecap="round"/>`;
+ if(lm-um>.8)o+=`<path d="M${f(Lx)} ${f(cy)} Q100 ${f(cl)} ${f(Rx)} ${f(cy)}" fill="none" stroke="${sh(lip,-.35)}" stroke-width="1" />`;
+ // mentón (AU17)
+ if(a17>.05)o+=`<path d="M93 ${f(lm+tl+9)} Q100 ${f(lm+tl+12)} 107 ${f(lm+tl+9)}" fill="none" stroke="${sl}" stroke-width="1.3" stroke-linecap="round" opacity="${f(a17*.8)}"/>`;
+ return o;
+}
+const scaled=(e,k)=>{const o={},a=E[e].au;for(const x in a)o[x]=a[x]*k;return o};
+let uidN=0;
+function draw(svg,v,e,k){svg.innerHTML=face(v,scaled(e,k),'f'+(uidN++))}
+
+/* animación neutral -> expresión -> neutral */
+function animate(svg,v,e,{on,hold,off,inten,stay},done){
+ let t0=null,raf=0,dead=false;const tot=on+hold+off;
+ const ease=x=>x<.5?2*x*x:1-(-2*x+2)**2/2;
+ const step=ts=>{if(dead)return;if(t0===null)t0=ts;const t=ts-t0;let k;
+  if(t<on)k=ease(t/on);else if(t<on+hold||stay)k=1;else if(t<tot)k=1-ease((t-on-hold)/off);else k=0;
+  draw(svg,v,e,k*inten);
+  if((stay&&t>=on)||(!stay&&t>=tot)){done&&done();return}
+  raf=requestAnimationFrame(step)};
+ raf=requestAnimationFrame(step);
+ return()=>{dead=true;cancelAnimationFrame(raf)};
+}
+
+/* íconos de botones */
+function icon(e){
+ const p={alegria:'<circle cx="15" cy="17" r="2"/><circle cx="25" cy="17" r="2"/><path d="M12 24 Q20 32 28 24" fill="none" stroke-width="2.4"/>',
+  tristeza:'<path d="M11 13 L17 10 M23 10 L29 13" fill="none" stroke-width="2.2"/><circle cx="15" cy="18" r="2"/><circle cx="25" cy="18" r="2"/><path d="M13 30 Q20 24 27 30" fill="none" stroke-width="2.4"/>',
+  miedo:'<path d="M11 10 L18 9 M22 9 L29 10" fill="none" stroke-width="2.2"/><circle cx="15" cy="17" r="3.2" fill="#fff" stroke-width="1.6"/><circle cx="25" cy="17" r="3.2" fill="#fff" stroke-width="1.6"/><rect x="13" y="25" width="14" height="5" rx="2.5"/>',
+  enojo:'<path d="M11 11 L18 15 M22 15 L29 11" fill="none" stroke-width="2.4"/><circle cx="15" cy="19" r="2"/><circle cx="25" cy="19" r="2"/><path d="M14 28 L26 28" fill="none" stroke-width="2.6"/>',
+  sorpresa:'<path d="M11 11 Q15 6 19 11 M21 11 Q25 6 29 11" fill="none" stroke-width="2.2"/><circle cx="15" cy="17" r="3" fill="#fff" stroke-width="1.6"/><circle cx="25" cy="17" r="3" fill="#fff" stroke-width="1.6"/><ellipse cx="20" cy="28" rx="3.5" ry="4.5"/>',
+  asco:'<path d="M11 14 L18 15 M22 15 L29 14" fill="none" stroke-width="2.2"/><path d="M13 18 L17 18 M23 18 L27 18" fill="none" stroke-width="2.4"/><path d="M17 21 Q20 19 23 21" fill="none" stroke-width="1.4"/><path d="M13 28 Q17 24 20 27 Q24 30 27 25" fill="none" stroke-width="2.4"/>',
+  neutral:'<circle cx="15" cy="17" r="2"/><circle cx="25" cy="17" r="2"/><path d="M14 27 L26 27" fill="none" stroke-width="2.4"/>'}[e];
+ return `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="${E[e].c}"/><g fill="#1d2333" stroke="#1d2333" stroke-linecap="round">${p}</g></svg>`;
+}
+
+/* ---------- almacenamiento ---------- */
+const KEY='emoradar-v1';
+let S={unlocked:1,history:[]};
+try{const r=JSON.parse(localStorage.getItem(KEY));if(r&&r.history)S=r}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- utilidades ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let vi=0;const nextV=()=>{let n;do{n=Math.floor(Math.random()*VAR.length)}while(n===vi&&VAR.length>1);vi=n;return VAR[n]};
+let audio=null;
+function chime(){if(!$('snd').checked)return;try{audio=audio||new AudioContext();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=523;g.gain.setValueAtTime(.0001,audio.currentTime);g.gain.exponentialRampToValueAtTime(.05,audio.currentTime+.03);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.35);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.4)}catch(e){}}
+
+/* ---------- juego ---------- */
+const G={level:1,rounds:[],idx:0,res:[],phase:'ready',v:VAR[0],stop:null};
+const mult=()=>+$('spd').value/100;
+function rounds(){const r=ORD.slice();while(r.length<10)r.push(ORD[Math.floor(Math.random()*6)]);
+ for(let k=0;k<50;k++){for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}if(r.every((x,i)=>i===0||x!==r[i-1]))break}return r}
+function setLevels(){const all=$('ther').checked;$('gLevels').innerHTML=LV.map((l,i)=>`<button data-l="${i+1}" aria-pressed="${G.level===i+1}" ${!all&&i+1>S.unlocked?'disabled':''} title="${l.t} ms">${i+1}</button>`).join('')}
+function dots(){$('gDots').innerHTML=G.rounds.map((_,i)=>`<i class="${i<G.idx?'d':i===G.idx?'c':''}"></i>`).join('')}
+function spdText(){const l=LV[G.level-1];$('spdOut').textContent=`×${(mult()).toFixed(1).replace('.',',')} · ${Math.round(l.t*mult())} ms`}
+function answers(enabled){$('gAns').innerHTML=ORD.map((e,i)=>`<button class="ans" data-e="${e}" ${enabled?'':'disabled'}>${icon(e)}<span>${E[e].n}</span><span class="k">tecla ${i+1}</span></button>`).join('')}
+function startLevel(n){if(G.stop)G.stop();G.level=n;G.rounds=rounds();G.idx=0;G.res=[];$('summary').hidden=true;$('playGrid').hidden=false;$('gLvl').textContent=`Nivel ${n}`;setLevels();spdText();ready()}
+function ready(){G.phase='ready';G.v=nextV();draw($('gFace'),G.v,'neutral',0);dots();answers(false);$('gFb').innerHTML='';
+ $('gPrompt').textContent=`Ronda ${G.idx+1} de 10. Mira el rostro. Cuando estés listo, toca «Ver rostro».`;
+ $('gAct').textContent='Ver rostro';$('gAct').disabled=false;$('gAct').hidden=false;$('gCap').textContent='Rostro en neutral.'}
+function play(){if(G.phase!=='ready')return;G.phase='showing';$('gAct').disabled=true;$('gPrompt').textContent='Mira con atención…';$('gCap').textContent='Mostrando la expresión.';
+ const l=LV[G.level-1],m=mult(),e=G.rounds[G.idx];
+ setTimeout(()=>{if(G.phase!=='showing')return;G.stop=animate($('gFace'),G.v,e,{on:l.on*Math.min(m,1.6),hold:l.t*m,off:l.on*Math.min(m,1.6),inten:l.i},()=>{G.stop=null;G.phase='answer';$('gAct').hidden=true;answers(true);$('gCap').textContent='El rostro volvió a neutral.';$('gPrompt').textContent='¿Qué emoción viste? Elige una. No hay prisa.';const b=$('gAns').querySelector('button');b&&b.focus()})},500)}
+function answer(a){if(G.phase!=='answer')return;G.phase='feedback';const e=G.rounds[G.idx],ok=a===e;G.res.push({e,a});
+ answers(false);const rb=$('gAns').querySelector(`[data-e="${e}"]`);rb&&rb.classList.add('right');
+ $('gAct').hidden=false;$('gAct').disabled=false;$('gAct').textContent=G.idx===9?'Ver resumen':'Siguiente';
+ if(ok){chime();$('gPrompt').textContent=`Bien. Era ${E[e].n.toLowerCase()}.`;$('gFb').innerHTML=`<p class="fb">${esc(E[e].key)}</p>`}
+ else{$('gPrompt').textContent=`Era ${E[e].n.toLowerCase()}. Elegiste ${E[a].n.toLowerCase()}. Mírala otra vez, despacio.`;
+  $('gFb').innerHTML=`<div class="fb"><b>Señales de ${esc(E[e].n.toLowerCase())}:</b><ul>${E[e].cues.filter(c=>!/Sin cambios/.test(c[1])).map(c=>`<li><b>${c[0]}:</b> ${esc(c[1])}</li>`).join('')}</ul></div>`;
+  $('gCap').textContent='Repetición lenta: la expresión se queda para que la observes.';
+  G.stop=animate($('gFace'),G.v,e,{on:1400,hold:0,off:0,inten:1,stay:true},()=>{G.stop=null})}
+}
+function next(){if(G.stop){G.stop();G.stop=null}G.idx++;if(G.idx>=10)summary();else ready()}
+function summary(){G.phase='summary';const n=G.res.filter(r=>r.a===r.e).length,pct=n*10,pass=n>=8;
+ const per=ORD.map(e=>{const rs=G.res.filter(r=>r.e===e);return{e,t:rs.length,c:rs.filter(r=>r.a===e).length}});
+ const cm={};G.res.filter(r=>r.a!==r.e).forEach(r=>{const k=r.e+'>'+r.a;cm[k]=(cm[k]||0)+1});
+ const conf=Object.entries(cm).sort((a,b)=>b[1]-a[1]);
+ if(pass&&G.level===S.unlocked&&S.unlocked<6)S.unlocked++;
+ S.history.unshift({d:new Date().toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'}),l:G.level,n,m:mult(),per,conf:conf.slice(0,3)});S.history=S.history.slice(0,60);save();
+ $('playGrid').hidden=true;const s=$('summary');s.hidden=false;
+ s.innerHTML=`<div class="sum"><h2>Nivel ${G.level}: ${n} de 10</h2>
+ <p style="margin:0">${pass?(G.level<6?`Muy bien. Se abrió el nivel ${G.level+1}.`:'Muy bien. Completaste el nivel más rápido.'):'Vas aprendiendo. Para avanzar se necesitan 8 de 10. Puedes repetir el nivel o repasar en «Aprender».'}</p>
+ <div class="bars">${per.map(p=>`<div class="bar"><span>${E[p.e].n}</span><div class="tr"><span style="width:${p.t?Math.round(p.c/p.t*100):0}%;background:${E[p.e].c}"></span></div><b>${p.c} de ${p.t}</b></div>`).join('')}</div>
+ <div><h3 style="font-size:20px;margin-bottom:6px">Confusiones</h3>${conf.length?`<ul class="conf">${conf.map(([k,c])=>{const[a,b]=k.split('>');return`<li>${E[a].n} confundida con ${E[b].n.toLowerCase()}: ${c} ${c>1?'veces':'vez'}</li>`}).join('')}</ul>`:'<p style="margin:0">Ninguna en este nivel.</p>'}</div>
+ <div class="row" style="justify-content:flex-start">${pass&&G.level<6?`<button class="pri main-act" data-go="${G.level+1}">Ir al nivel ${G.level+1}</button>`:''}<button class="${pass&&G.level<6?'':'pri '}main-act" data-go="${G.level}">Repetir nivel ${G.level}</button><button class="main-act" data-learn="1">Repasar en Aprender</button></div></div>`;
+ setLevels();regTable()}
+
+$('gAct').onclick=()=>{if(G.phase==='ready')play();else if(G.phase==='feedback')next()};
+$('gAns').onclick=ev=>{const b=ev.target.closest('button[data-e]');b&&answer(b.dataset.e)};
+$('gLevels').onclick=ev=>{const b=ev.target.closest('button[data-l]');b&&startLevel(+b.dataset.l)};
+$('summary').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.go)startLevel(+b.dataset.go);else if(b.dataset.learn)show('aprender')};
+$('spd').oninput=spdText;$('ther').onchange=setLevels;
+
+/* ---------- aprender ---------- */
+const L={e:'alegria',v:VAR[3],stop:null};
+function learnRender(){if(L.stop){L.stop();L.stop=null}
+ $('lPick').innerHTML=[...ORD,'neutral'].map(e=>`<button data-e="${e}" aria-pressed="${L.e===e}">${icon(e)}${E[e].n}</button>`).join('')+`<button disabled title="Próximamente">Desprecio · próximamente</button>`;
+ const k=+$('lInt').value/100;draw($('lFace'),L.v,L.e,k);draw($('lNeu'),L.v,'neutral',0);
+ $('lName').textContent=E[L.e].n;$('lTitle').textContent=E[L.e].n;$('lIntOut').textContent=$('lInt').value+' %';
+ $('lCues').innerHTML=E[L.e].cues.map(c=>`<li><b>${c[0]}</b><span>${esc(c[1])}</span></li>`).join('');
+ $('lKey').textContent=E[L.e].key;
+ const au=Object.keys(E[L.e].au);$('lAus').innerHTML=au.length?au.map(a=>`<li>AU${a} ${AUN[a]}</li>`).join(''):'<li>Sin unidades activas</li>';
+ $('lAnim').disabled=L.e==='neutral'}
+$('lPick').onclick=ev=>{const b=ev.target.closest('button[data-e]');if(b){L.e=b.dataset.e;learnRender()}};
+$('lInt').oninput=()=>{if(L.stop){L.stop();L.stop=null}$('lIntOut').textContent=$('lInt').value+' %';draw($('lFace'),L.v,L.e,+$('lInt').value/100)};
+$('lOther').onclick=()=>{L.v=nextV();learnRender()};
+$('lAnim').onclick=()=>{if(L.stop)L.stop();draw($('lFace'),L.v,L.e,0);L.stop=animate($('lFace'),L.v,L.e,{on:900,hold:1600,off:900,inten:+$('lInt').value/100||1},()=>{L.stop=null;draw($('lFace'),L.v,L.e,+$('lInt').value/100)})};
+
+/* ---------- registro ---------- */
+function regTable(){if(!S.history.length){$('rTable').innerHTML='<p class="note">Todavía no hay niveles terminados.</p>';return}
+ $('rTable').innerHTML=`<table><thead><tr><th>Fecha</th><th>Nivel</th><th>Aciertos</th><th>Tiempo</th><th>Más difícil</th><th>Confusión principal</th></tr></thead><tbody>${S.history.map(h=>{const w=h.per.slice().sort((a,b)=>(a.c/a.t)-(b.c/b.t))[0];const c=h.conf[0];return`<tr><td>${esc(h.d)}</td><td class="n">${h.l}</td><td class="n">${h.n}/10</td><td class="n">×${String(h.m).replace('.',',')}</td><td>${E[w.e]?E[w.e].n:''}</td><td>${c?esc(E[c[0].split('>')[0]].n+' → '+E[c[0].split('>')[1]].n.toLowerCase()):'—'}</td></tr>`}).join('')}</tbody></table>`}
+let clr=false;$('rClear').onclick=()=>{if(!clr){clr=true;$('rClear').textContent='¿Seguro? Toca otra vez para borrar';return}S={unlocked:1,history:[]};save();clr=false;$('rClear').textContent='Borrar registro';regTable();setLevels()};
+
+/* ---------- navegación, pausa, ajustes ---------- */
+function show(v){document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
+ document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);
+ if(v!=='jugar'&&G.phase==='showing'){if(G.stop)G.stop();G.stop=null;ready()}
+ if(v==='aprender')learnRender();if(v==='registro')regTable()}
+document.querySelector('nav').onclick=ev=>{const b=ev.target.closest('button[data-v]');b&&show(b.dataset.v)};
+function pause(){if(G.phase==='showing'){if(G.stop)G.stop();G.stop=null;ready();$('gPrompt').textContent=`Ronda ${G.idx+1} de 10. Se pausó; esta ronda empieza de nuevo cuando quieras.`}
+ if(L.stop){L.stop();L.stop=null;learnRender()}$('pauseOv').hidden=false;$('resume').focus()}
+$('pauseBtn').onclick=pause;$('resume').onclick=()=>{$('pauseOv').hidden=true;$('pauseBtn').focus()};
+$('hc').onchange=()=>{document.documentElement.toggleAttribute('data-hc',$('hc').checked);try{localStorage.setItem(KEY+'-hc',$('hc').checked?'1':'')}catch(e){}};
+try{if(localStorage.getItem(KEY+'-hc')){$('hc').checked=true;document.documentElement.setAttribute('data-hc','')}}catch(e){}
+document.addEventListener('keydown',ev=>{if(!$('pauseOv').hidden){if(ev.key==='Escape'||ev.key==='Enter'){$('resume').click();ev.preventDefault()}return}
+ if(ev.key==='Escape'){pause();return}
+ if($('v-jugar').hidden)return;
+ if(G.phase==='answer'&&/^[1-6]$/.test(ev.key)){answer(ORD[+ev.key-1]);ev.preventDefault()}
+ else if((ev.key===' '||ev.key==='Enter')&&(G.phase==='ready'||G.phase==='feedback')&&!ev.target.closest('button,input')){$('gAct').click();ev.preventDefault()}});
+
+startLevel(Math.min(S.unlocked,6)>0?1:1);
+}
+</script>
+</body>
+</html>
